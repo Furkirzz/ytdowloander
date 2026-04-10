@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YouTube Downloader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f0f;
+      color: #f1f1f1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .logo svg { width: 48px; height: 48px; }
+
+    .logo h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #ff0000, #ff6b6b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 20px;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: #0f0f0f;
+      border: 1px solid #333;
+      border-radius: 10px;
+      color: #f1f1f1;
+      font-size: 0.95rem;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus { border-color: #ff4444; }
+    input[type="text"]::placeholder { color: #555; }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 12px 20px;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ff0000, #cc0000);
+      color: #fff;
+      min-width: 110px;
+    }
+
+    .btn-download {
+      background: linear-gradient(135deg, #00b894, #007a63);
+      color: #fff;
+      width: 100%;
+      padding: 14px;
+      font-size: 1rem;
+      margin-top: 16px;
+    }
+
+    .video-preview {
+      display: none;
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .video-preview.visible { display: flex; }
+
+    .thumb {
+      width: 140px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .video-meta { flex: 1; min-width: 0; }
+
+    .video-title {
+      font-weight: 600;
+      font-size: 1rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+
+    .video-sub { color: #888; font-size: 0.85rem; }
+
+    label {
+      display: block;
+      color: #aaa;
+      font-size: 0.85rem;
+      margin-bottom: 6px;
+      margin-top: 16px;
+    }
+
+    select {
+      width: 100%;
+      background: #0f0f0f;
+      border: 1px solid #333;
+      border-radius: 10px;
+      color: #f1f1f1;
+      font-size: 0.92rem;
+      padding: 11px 14px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus { border-color: #ff4444; }
+
+    .progress-wrap {
+      display: none;
+      margin-top: 16px;
+    }
+
+    .progress-wrap.visible { display: block; }
+
+    .progress-bar-bg {
+      background: #2a2a2a;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-bar {
+      background: linear-gradient(90deg, #ff0000, #ff6b6b);
+      height: 100%;
+      border-radius: 999px;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #888;
+    }
+
+    .status-msg {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .status-msg.visible { display: block; }
+    .status-msg.success { background: #0d2b22; color: #00d49a; border: 1px solid #1a5c44; }
+    .status-msg.error   { background: #2b0d0d; color: #ff6b6b; border: 1px solid #5c1a1a; }
+    .status-msg.info    { background: #1a1a2b; color: #7b96ff; border: 1px solid #2a2a5c; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #555;
+      border-top-color: #ff4444;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .dl-link {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 20px;
+      background: linear-gradient(135deg, #00b894, #007a63);
+      color: #fff;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .dl-link.visible { display: inline-block; }
+
+    /* ─── Kırpma bölümü ─── */
+    .clip-section {
+      display: none;
+      margin-top: 20px;
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .clip-section.visible { display: block; }
+
+    .clip-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #ccc;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .clip-inputs {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .clip-inputs input {
+      flex: 1;
+      background: #0f0f0f;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #f1f1f1;
+      font-size: 0.95rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: monospace;
+      letter-spacing: 0.05em;
+      text-align: center;
+    }
+
+    .clip-inputs input:focus { border-color: #6c63ff; }
+    .clip-inputs input::placeholder { color: #444; }
+
+    .clip-sep { color: #555; font-size: 1.2rem; flex-shrink: 0; }
+
+    .clip-hint { font-size: 0.75rem; color: #555; margin-bottom: 12px; }
+    .clip-hint code { color: #666; }
+
+    .btn-clip {
+      background: linear-gradient(135deg, #6c63ff, #4a44cc);
+      color: #fff;
+      width: 100%;
+      padding: 12px;
+      font-size: 0.95rem;
+    }
+
+    .clip-result {
+      margin-top: 10px;
+      display: none;
+    }
+
+    .clip-result.visible { display: block; }
+
+    .clip-link {
+      display: inline-block;
+      padding: 8px 16px;
+      background: linear-gradient(135deg, #6c63ff, #4a44cc);
+      color: #fff;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    footer {
+      margin-top: 40px;
+      color: #444;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+
+<div class="logo">
+  <svg viewBox="0 0 71 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M69.2 7.8C68.4 4.8 66 2.4 63 1.6 57.5 0 35.5 0 35.5 0S13.5 0 8 1.6C5 2.4 2.6 4.8 1.8 7.8 0 13.3 0 25 0 25s0 11.7 1.8 17.2C2.6 45.2 5 47.6 8 48.4 13.5 50 35.5 50 35.5 50s22 0 27.5-1.6c3-0.8 5.4-3.2 6.2-6.2C71 36.7 71 25 71 25s0-11.7-1.8-17.2z" fill="#ff0000"/>
+    <path d="M28.5 35.7l18.3-10.7-18.3-10.7v21.4z" fill="#fff"/>
+  </svg>
+  <h1>YouTube Downloader</h1>
+</div>
+
+<div class="card">
+  <div class="url-row">
+    <input type="text" id="urlInput" placeholder="YouTube video linkini buraya yapistir..." />
+    <button class="btn-primary" id="fetchBtn" onclick="fetchInfo()">Getir</button>
+  </div>
+
+  <div class="video-preview" id="preview">
+    <img class="thumb" id="thumb" src="" alt="thumbnail" onerror="this.style.display='none'" />
+    <div class="video-meta">
+      <div class="video-title" id="videoTitle"></div>
+      <div class="video-sub" id="videoSub"></div>
+    </div>
+  </div>
+
+  <div id="formatSection" style="display:none">
+    <label for="formatSelect">Kalite</label>
+    <select id="formatSelect"></select>
+
+    <button class="btn-download" id="btnDownload" onclick="startDownload()">&#8595; Videoyu Indir</button>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar-bg">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="progress-info">
+      <span id="progressPct">0%</span>
+      <span id="progressSpeed"></span>
+      <span id="progressEta"></span>
+    </div>
+  </div>
+
+  <div class="status-msg" id="statusMsg"></div>
+  <a class="dl-link" id="dlLink" href="#">&#8595; Dosyayi Indir</a>
+
+  <!-- Kırpma bölümü — indirme bittikten sonra görünür -->
+  <div class="clip-section" id="clipSection">
+    <div class="clip-title">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6c63ff" stroke-width="2.5">
+        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      </svg>
+      Aralik Kirp — indirilen dosyadan hizlica kes
+    </div>
+    <div class="clip-inputs">
+      <input type="text" id="clipStart" placeholder="0:00" />
+      <span class="clip-sep">&#8594;</span>
+      <input type="text" id="clipEnd" placeholder="bitis" />
+    </div>
+    <div class="clip-hint">Ornek: <code>1:30</code> &nbsp;·&nbsp; <code>2:05:10</code> &nbsp;·&nbsp; <code>90</code> (saniye)</div>
+    <button class="btn-clip" id="btnClip" onclick="clipVideo()">&#9986; Kirp ve Indir</button>
+    <div class="clip-result" id="clipResult">
+      <a class="clip-link" id="clipLink" href="#">&#8595; Kirpilmis Dosyayi Indir</a>
+    </div>
+  </div>
+</div>
+
+<footer>yt-dlp tabanli kisisel indirici &mdash; yalnizca kisisel kullanim icindir</footer>
+
+<script>
+  let currentTitle = '';
+  let currentFilename = '';
+  let currentDuration = 0;
+  let pollInterval = null;
+
+  function formatDuration(secs) {
+    if (!secs) return '';
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    if (h) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    return `${m}:${String(s).padStart(2,'0')}`;
+  }
+
+  function showMsg(html, type) {
+    const el = document.getElementById('statusMsg');
+    el.innerHTML = html;
+    el.className = `status-msg visible ${type}`;
+  }
+
+  function hideMsg() {
+    document.getElementById('statusMsg').className = 'status-msg';
+  }
+
+  async function fetchInfo() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) return;
+
+    const btn = document.getElementById('fetchBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Yukleniyor';
+    hideMsg();
+    document.getElementById('preview').classList.remove('visible');
+    document.getElementById('formatSection').style.display = 'none';
+    document.getElementById('progressWrap').classList.remove('visible');
+    document.getElementById('dlLink').classList.remove('visible');
+    document.getElementById('clipSection').classList.remove('visible');
+
+    try {
+      const res = await fetch('/api/info', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        showMsg('Hata: ' + (err.detail || 'Bilinmeyen hata'), 'error');
+        return;
+      }
+
+      const data = await res.json();
+      currentTitle = data.title;
+      currentDuration = data.duration || 0;
+
+      document.getElementById('thumb').src = data.thumbnail || '';
+      document.getElementById('thumb').style.display = '';
+      document.getElementById('videoTitle').textContent = data.title;
+      document.getElementById('videoSub').textContent =
+        [data.uploader, formatDuration(data.duration)].filter(Boolean).join(' · ');
+      document.getElementById('preview').classList.add('visible');
+
+      const sel = document.getElementById('formatSelect');
+      sel.innerHTML = '';
+      data.formats.forEach(f => {
+        const opt = document.createElement('option');
+        opt.value = f.format_id;
+        opt.textContent = f.label;
+        sel.appendChild(opt);
+      });
+
+      document.getElementById('formatSection').style.display = 'block';
+    } catch (e) {
+      showMsg('Baglanti hatasi: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Getir';
+    }
+  }
+
+  async function startDownload() {
+    const url      = document.getElementById('urlInput').value.trim();
+    const formatId = document.getElementById('formatSelect').value;
+    if (!url || !formatId) return;
+
+    const btn = document.getElementById('btnDownload');
+    btn.disabled = true;
+    document.getElementById('dlLink').classList.remove('visible');
+    document.getElementById('clipSection').classList.remove('visible');
+    document.getElementById('progressWrap').classList.add('visible');
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressPct').textContent = '0%';
+    document.getElementById('progressSpeed').textContent = '';
+    document.getElementById('progressEta').textContent  = '';
+    showMsg('<span class="spinner"></span>Indirme baslatiliyor...', 'info');
+
+    try {
+      const res = await fetch('/api/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url,
+          format_id: formatId,
+          title:     currentTitle,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.task_id) {
+        showMsg('Hata: ' + (data.detail || JSON.stringify(data)), 'error');
+        btn.disabled = false;
+        return;
+      }
+      pollStatus(data.task_id);
+    } catch (e) {
+      showMsg('Hata: ' + e.message, 'error');
+      btn.disabled = false;
+    }
+  }
+
+  function pollStatus(taskId) {
+    if (pollInterval) clearInterval(pollInterval);
+    let waitSecs = 0;
+    pollInterval = setInterval(async () => {
+      try {
+        const res  = await fetch('/api/status/' + taskId);
+        if (!res.ok) { clearInterval(pollInterval); showMsg('Hata: task bulunamadi', 'error'); document.getElementById('btnDownload').disabled = false; return; }
+        const data = await res.json();
+
+        if (data.status === 'waiting' || data.status === 'starting') {
+          waitSecs += 0.8;
+          showMsg('<span class="spinner"></span>Baslatiliyor' + (waitSecs > 3 ? ' — lutfen bekleyin...' : '...'), 'info');
+        } else if (data.status === 'downloading') {
+          document.getElementById('progressBar').style.width   = data.progress + '%';
+          document.getElementById('progressPct').textContent   = data.progress + '%';
+          document.getElementById('progressSpeed').textContent = data.speed;
+          document.getElementById('progressEta').textContent   = data.eta ? 'Kalan: ' + data.eta : '';
+          showMsg('<span class="spinner"></span>Indiriliyor...', 'info');
+        } else if (data.status === 'processing') {
+          document.getElementById('progressBar').style.width = '100%';
+          document.getElementById('progressPct').textContent = '100%';
+          showMsg('<span class="spinner"></span>Isleniyor (ffmpeg birlestirme)...', 'info');
+        } else if (data.status === 'done') {
+          clearInterval(pollInterval);
+          document.getElementById('progressBar').style.width = '100%';
+          document.getElementById('progressPct').textContent = '100%';
+          showMsg('&#10003; Tamamlandi!', 'success');
+          document.getElementById('btnDownload').disabled = false;
+
+          if (data.filename) {
+            currentFilename = data.filename;
+            const link = document.getElementById('dlLink');
+            link.href = '/api/file/' + encodeURIComponent(data.filename);
+            link.textContent = '\u2b07 ' + data.filename;
+            link.classList.add('visible');
+
+            // Kırpma bölümünü göster
+            document.getElementById('clipStart').value = '0:00';
+            document.getElementById('clipEnd').value = currentDuration ? formatDuration(currentDuration) : '';
+            document.getElementById('clipResult').classList.remove('visible');
+            document.getElementById('clipSection').classList.add('visible');
+          }
+        } else if (data.status === 'error') {
+          clearInterval(pollInterval);
+          showMsg('Hata: ' + data.error, 'error');
+          document.getElementById('btnDownload').disabled = false;
+        }
+      } catch (_) {}
+    }, 800);
+  }
+
+  async function clipVideo() {
+    if (!currentFilename) return;
+
+    const startTime = document.getElementById('clipStart').value.trim();
+    const endTime   = document.getElementById('clipEnd').value.trim();
+    if (!startTime || !endTime) {
+      showMsg('Baslangic ve bitis zamani giriniz', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnClip');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Kirpiliyor...';
+    document.getElementById('clipResult').classList.remove('visible');
+
+    try {
+      const res = await fetch('/api/clip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename:   currentFilename,
+          start_time: startTime,
+          end_time:   endTime,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showMsg('Kirpma hatasi: ' + (data.detail || 'Bilinmeyen hata'), 'error');
+        return;
+      }
+
+      const clipLink = document.getElementById('clipLink');
+      clipLink.href = '/api/file/' + encodeURIComponent(data.filename);
+      clipLink.textContent = '\u2702 ' + data.filename;
+      document.getElementById('clipResult').classList.add('visible');
+      showMsg('&#10003; Kirpma tamamlandi!', 'success');
+    } catch (e) {
+      showMsg('Kirpma hatasi: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '\u2702 Kirp ve Indir';
+    }
+  }
+
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') fetchInfo();
+  });
+</script>
+</body>
+</html>
